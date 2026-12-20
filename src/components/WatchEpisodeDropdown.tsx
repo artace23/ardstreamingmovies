@@ -75,14 +75,13 @@ export default function WatchEpisodeDropdown({ tmdbId, currentSeason, currentEpi
             background: 'var(--accent)',
             border: '1px solid var(--accent-dark)',
             borderRadius: '8px',
-            color: '#fff',
+            color: 'var(--accent-ink)',
             padding: '0.6rem 2.5rem 0.6rem 1rem',
             fontSize: '0.85rem',
             fontWeight: 700,
             cursor: 'pointer',
             outline: 'none',
             transition: 'all 0.2s',
-            boxShadow: '0 4px 12px var(--accent-glow)'
           }}
         >
           {Array.from({ length: episodeCount }, (_, i) => i + 1).map(epNum => (

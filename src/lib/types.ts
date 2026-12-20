@@ -3,7 +3,27 @@ export interface Genre {
   name: string;
 }
 
+export interface CastMember {
+  id: number;
+  name: string;
+  character?: string;
+  profile_path: string | null;
+}
+
+export interface CrewMember {
+  id: number;
+  name: string;
+  job: string;
+}
+
+export interface Credits {
+  cast: CastMember[];
+  crew: CrewMember[];
+}
+
 export interface MediaBase {
+  original_language?: string;
+  credits?: Credits;
   id: number;
   poster_path: string | null;
   backdrop_path: string | null;
@@ -24,6 +44,7 @@ export interface TVShow extends MediaBase {
   first_air_date: string;
   genres?: Genre[];
   number_of_seasons?: number;
+  created_by?: { id: number; name: string }[];
   external_ids?: {
     imdb_id: string;
   };

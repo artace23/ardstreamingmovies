@@ -122,7 +122,7 @@ export default function SidebarEpisodes({
             {rating && (
               <div className="sb-rating">
                 <span className="sb-rating-score">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="#fbbf24">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" />
                   </svg>
                   {rating}
@@ -200,7 +200,7 @@ export default function SidebarEpisodes({
                   <option
                     key={s.id}
                     value={s.season_number}
-                    style={{ background: '#0d1117', color: '#f1f5f9' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
                   >
                     Season {s.season_number}
                   </option>
@@ -341,9 +341,9 @@ export default function SidebarEpisodes({
           inset: 0;
           background: linear-gradient(
             160deg,
-            rgba(8,10,15,0.55) 0%,
-            rgba(8,10,15,0.92) 60%,
-            rgba(8,10,15,1) 100%
+            rgb(var(--base-rgb) / 0.55) 0%,
+            rgb(var(--base-rgb) / 0.92) 60%,
+            rgb(var(--base-rgb) / 1) 100%
           );
         }
         .sb-card-body {
@@ -404,7 +404,7 @@ export default function SidebarEpisodes({
           gap: 3px;
           font-size: 0.75rem;
           font-weight: 700;
-          color: #fbbf24;
+          color: var(--rating);
           min-width: 32px;
         }
         .sb-rating-bar-bg {
@@ -417,7 +417,7 @@ export default function SidebarEpisodes({
         }
         .sb-rating-bar-fill {
           height: 100%;
-          background: linear-gradient(90deg, #fbbf24, #f59e0b);
+          background: var(--rating);
           border-radius: 99px;
           transition: width 0.8s ease;
         }
@@ -460,9 +460,9 @@ export default function SidebarEpisodes({
           font-weight: 700;
           letter-spacing: 0.06em;
           text-transform: uppercase;
-          background: rgba(229,9,20,0.12);
-          color: #ff6b6b;
-          border: 1px solid rgba(229,9,20,0.25);
+          background: rgb(var(--accent-rgb) / 0.12);
+          color: var(--accent);
+          border: 1px solid rgb(var(--accent-rgb) / 0.25);
         }
 
         .sb-overview-wrap {
@@ -532,7 +532,6 @@ export default function SidebarEpisodes({
           height: 14px;
           background: var(--accent);
           border-radius: 2px;
-          box-shadow: 0 0 8px var(--accent-glow);
         }
         .sb-eps-heading-text {
           font-size: 0.78rem;
@@ -608,10 +607,8 @@ export default function SidebarEpisodes({
           opacity: 1;
         }
         .sb-ep-card--active {
-          border-color: rgba(229,9,20,0.4) !important;
-          background: rgba(229,9,20,0.06) !important;
-          box-shadow: 0 0 0 1px rgba(229,9,20,0.15),
-                      0 4px 16px rgba(229,9,20,0.1) !important;
+          border-color: rgb(var(--accent-rgb) / 0.4) !important;
+          background: rgb(var(--accent-rgb) / 0.06) !important;
         }
 
         /* Thumbnail — fixed width on left */
@@ -649,7 +646,7 @@ export default function SidebarEpisodes({
         .sb-ep-active-overlay {
           position: absolute;
           inset: 0;
-          background: rgba(229,9,20,0.4);
+          background: rgb(var(--accent-rgb) / 0.4);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -659,11 +656,10 @@ export default function SidebarEpisodes({
           width: 28px;
           height: 28px;
           border-radius: 50%;
-          background: rgba(229,9,20,0.9);
+          background: rgb(var(--accent-rgb) / 0.9);
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 2px 12px rgba(229,9,20,0.6);
         }
         /* Ep number badge */
         .sb-ep-num {
@@ -720,7 +716,7 @@ export default function SidebarEpisodes({
           gap: 3px;
           font-size: 0.6rem;
           font-weight: 700;
-          color: #e50914;
+          color: var(--accent);
           text-transform: uppercase;
           letter-spacing: 0.04em;
         }
@@ -728,7 +724,7 @@ export default function SidebarEpisodes({
           width: 5px;
           height: 5px;
           border-radius: 50%;
-          background: #e50914;
+          background: var(--accent);
           display: inline-block;
           animation: sb-pulse 1.4s ease-in-out infinite;
         }

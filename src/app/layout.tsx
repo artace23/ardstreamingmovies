@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import Navbar from "@/components/Navbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,73 +29,18 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
       </head>
-      <body
-        style={{
-          background: "var(--bg-primary)",
-          color: "var(--text-primary)",
-          fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-        }}
-      >
-        <div id="navbar-root">
-          {/* Navbar is imported via component */}
-        </div>
-        <NavbarWrapper />
-        <div style={{ paddingTop: "var(--nav-height)" }}>
-          {children}
-        </div>
-        <footer
-          style={{
-            background: "var(--bg-secondary)",
-            borderTop: "1px solid var(--border)",
-            marginTop: "5rem",
-            padding: "2.5rem 1rem",
-          }}
-        >
-          <div
-            style={{
-              maxWidth: "1280px",
-              margin: "0 auto",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "1rem",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-              <span
-                style={{
-                  fontSize: "1.125rem",
-                  fontWeight: 800,
-                  letterSpacing: "-0.02em",
-                  color: "var(--text-primary)",
-                }}
-              >
-                ArdStreaming
-              </span>
-              <span style={{ fontSize: "1.125rem", fontWeight: 800, color: "var(--accent)" }}>
-                Movies
-              </span>
-            </div>
-            <p
-              style={{
-                fontSize: "0.8rem",
-                color: "var(--text-muted)",
-                textAlign: "center",
-                maxWidth: "480px",
-              }}
-            >
-              Stream trending movies and shows online. Powered by TMDB. For
-              entertainment purposes only.
-            </p>
-            <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-              © {new Date().getFullYear()} ArdStreamingMovies. All rights reserved.
-            </p>
+      <body>
+        <Suspense fallback={<header className="site-header" />}>
+          <Navbar />
+        </Suspense>
+        <main className="site-main">{children}</main>
+        <footer className="site-footer">
+          <div className="page-width site-footer-inner">
+            <span>ArdStreaming</span>
+            <span>Movie and TV metadata from TMDB</span>
           </div>
         </footer>
       </body>
     </html>
   );
 }
-
-// Separate import to keep layout a server component
-import NavbarWrapper from "@/components/Navbar";

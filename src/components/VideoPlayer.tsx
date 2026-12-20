@@ -17,7 +17,7 @@ interface VideoPlayerProps {
 
 export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: VideoPlayerProps) {
   // Using user's requested custom colors for VidLink
-  const customColors = `primaryColor=e50914&secondaryColor=94a3b8&iconColor=eefdec&icons=vid&player=default&title=true&poster=true&autoplay=false&nextbutton=false`;
+  const customColors = `primaryColor=8b5cf6&secondaryColor=a79bc4&iconColor=f6f3ff&icons=vid&player=default&title=true&poster=true&autoplay=false&nextbutton=false`;
 
   const movieServers: Server[] = [
     {
@@ -26,7 +26,7 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
     },
     {
       name: 'Server 2',
-      getUrl: () => `https://vidlink.pro/movie/${imdbId || tmdbId}?primaryColor=e50914&secondaryColor=94a3b8&iconColor=eefdec&icons=default&player=jw&title=true&poster=true&autoplay=true&nextbutton=false`
+      getUrl: () => `https://vidlink.pro/movie/${imdbId || tmdbId}?primaryColor=8b5cf6&secondaryColor=a79bc4&iconColor=f6f3ff&icons=default&player=jw&title=true&poster=true&autoplay=true&nextbutton=false`
     },
     {
       name: 'Server 3',
@@ -45,7 +45,7 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
     },
     {
       name: 'Server 2',
-      getUrl: () => `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?primaryColor=63b8bc&secondaryColor=a2a2a2&iconColor=eefdec&icons=default&player=jw&title=true&poster=true&autoplay=true&nextbutton=false`
+      getUrl: () => `https://vidlink.pro/tv/${tmdbId}/${season}/${episode}?primaryColor=8b5cf6&secondaryColor=a2a2a2&iconColor=f6f3ff&icons=default&player=jw&title=true&poster=true&autoplay=true&nextbutton=false`
     },
     {
       name: 'Server 3',
@@ -77,44 +77,20 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {/* Server Selector */}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.5rem' }}>
-        <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, marginRight: '0.5rem' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline-block', marginRight: '4px', verticalAlign: 'text-bottom' }}><rect x="2" y="2" width="20" height="8" rx="2" ry="2" /><rect x="2" y="14" width="20" height="8" rx="2" ry="2" /><line x1="6" y1="6" x2="6.01" y2="6" /><line x1="6" y1="18" x2="6.01" y2="18" /></svg>
-          Servers:
-        </span>
+      <div className="player-servers" role="group" aria-label="Playback server">
+        <span>Stream server:</span>
         {servers.map((server, index) => (
           <button
             key={server.name}
             onClick={() => handleServerChange(index)}
-            style={{
-              background: activeServer === index ? 'var(--accent)' : 'rgba(255, 255, 255, 0.05)',
-              border: `1px solid ${activeServer === index ? 'rgba(229, 9, 20, 0.5)' : 'rgba(255, 255, 255, 0.1)'}`,
-              color: activeServer === index ? '#fff' : 'var(--text-primary)',
-              padding: '0.4rem 1rem',
-              borderRadius: '8px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: activeServer === index ? '0 0 10px rgba(229,9,20,0.3)' : 'none'
-            }}
+            aria-pressed={activeServer === index}
           >
             {server.name}
           </button>
         ))}
       </div>
 
-      {/* Player Container */}
-      <div
-        style={{
-          position: 'relative',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          background: '#000',
-          boxShadow: '0 0 0 1px var(--border), 0 40px 100px rgba(0,0,0,0.8), 0 0 50px rgba(229,9,20,0.08)',
-        }}
-      >
+      <div className="player-frame">
         <div style={{ position: 'relative', paddingTop: '56.25%' }}>
           {/* Loading overlay — shown while iframe is initializing */}
           {isLoading && (
@@ -126,7 +102,7 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: '#0a0a0a',
+                background: 'var(--bg-secondary)',
                 zIndex: 10,
                 gap: '1rem',
               }}
@@ -135,13 +111,13 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
                 style={{
                   width: '40px',
                   height: '40px',
-                  border: '3px solid rgba(229,9,20,0.2)',
-                  borderTop: '3px solid #e50914',
+                  border: '3px solid var(--border)',
+                  borderTop: '3px solid var(--accent)',
                   borderRadius: '50%',
                   animation: 'spin 0.8s linear infinite',
                 }}
               />
-              <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.8rem', fontWeight: 500 }}>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 500 }}>
                 Loading {servers[activeServer].name}...
               </span>
             </div>
@@ -156,6 +132,7 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
           <iframe
             key={iframeKey}
             src={servers[activeServer].getUrl()}
+            title={"Video player"}
             allow="autoplay; fullscreen"
             loading="lazy"
             scrolling="no"

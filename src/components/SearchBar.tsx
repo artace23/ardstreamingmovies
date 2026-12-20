@@ -76,25 +76,13 @@ export default function SearchBar() {
       {/* Input */}
       <form
         onSubmit={handleSubmit}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          background: isFocused
-            ? 'rgba(255, 255, 255, 0.08)'
-            : 'rgba(255, 255, 255, 0.05)',
-          border: isFocused
-            ? '1px solid rgba(229, 9, 20, 0.5)'
-            : '1px solid var(--border)',
-          borderRadius: '10px',
-          padding: '0 0.875rem',
-          gap: '0.625rem',
-          transition: 'all 0.25s ease',
-          boxShadow: isFocused ? '0 0 0 3px rgba(229,9,20,0.12)' : 'none',
-        }}
+        className="search-form"
+        role="search"
       >
         {/* Search icon */}
         <button
           type="submit"
+          aria-label="Search"
           style={{
             background: 'none',
             border: 'none',
@@ -124,6 +112,7 @@ export default function SearchBar() {
 
         <input
           type="text"
+          aria-label="Search movies and TV shows"
           placeholder="Search movies and shows..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -148,10 +137,11 @@ export default function SearchBar() {
           {query && (
             <motion.button
               type="button"
+              aria-label="Clear search"
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
-              onClick={() => { setQuery(''); setShowDropdown(false); document.querySelector('input')?.focus(); }}
+              onClick={() => { setQuery(''); setShowDropdown(false); containerRef.current?.querySelector('input')?.focus(); }}
               style={{
                 background: 'rgba(255,255,255,0.1)',
                 border: 'none',
@@ -191,7 +181,7 @@ export default function SearchBar() {
               borderRadius: '12px',
               overflow: 'hidden',
               zIndex: 100,
-              boxShadow: '0 20px 60px rgba(0,0,0,0.7)',
+              boxShadow: '0 8px 24px rgb(0 0 0 / 0.3)',
               maxHeight: '420px',
               overflowY: 'auto',
             }}
@@ -273,8 +263,8 @@ export default function SearchBar() {
                       <span
                         style={{
                           fontSize: '0.7rem',
-                          color: result.media_type === 'tv' ? '#60a5fa' : '#34d399',
-                          background: 'rgba(255,255,255,0.05)',
+                          color: 'var(--text-secondary)',
+                          background: 'var(--bg-card)',
                           padding: '2px 6px',
                           borderRadius: '4px',
                           textTransform: 'uppercase',

@@ -1,18 +1,18 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import axios from 'axios';
+import Image from 'next/image';
 import type { TVShow } from '@/lib/types';
 import VideoPlayer from '@/components/VideoPlayer';
 import SidebarEpisodes from '@/components/SidebarEpisodes';
+import DetailsList from '@/components/DetailsList';
+import PosterCard from '@/components/PosterCard';
+import PosterRail from '@/components/PosterRail';
+import WatchTabs from '@/components/WatchTabs';
+import { detailRows } from '@/components/TitleDetail';
+import { list, tmdb } from '@/lib/tmdb';
 
 async function getTVShow(id: string) {
-  try {
-    const apiKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-    const res = await axios.get(`https://api.themoviedb.org/3/tv/${id}?api_key=${apiKey}`);
-    return res.data;
-  } catch {
-    return null;
-  }
+  return tmdb<TVShow>(`/tv/${id}`, { append_to_response: 'credits' });
 }
 
 export default async function TVWatchPage({
@@ -28,7 +28,8 @@ export default async function TVWatchPage({
   const currentSeason = parseInt(season, 10);
   const currentEpisode = parseInt(episode, 10);
 
-  const show: TVShow | null = await getTVShow(tmdb_id);
+  const [show, similar] = await Promise.all([getTVShow(tmdb_id), list(`/tv/${tmdb_id}/similar`)]);
+  const cast = show?.credits?.cast.slice(0, 10) ?? [];
 
   let prevLink = null;
   let nextLink = null;
@@ -60,11 +61,50 @@ export default async function TVWatchPage({
     }
   }
 
-  return (
-    <div className="tv-watch-root">
-      <div className="tv-watch-container">
+  const arrowL = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></svg>;
+  const arrowR = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5l7 7-7 7" /></svg>;
 
-        {/* ── Left Sidebar ──────────────────────────────── */}
+  return (
+    <div className="page-width watch-page">
+      <header className="watch-head">
+        {show?.poster_path && <Image src={`https://image.tmdb.org/t/p/w342${show.poster_path}`} alt="" width={96} height={144} />}
+        <div className="watch-head-copy">
+          <span className="badge">Now playing</span>
+          <h1>{show ? show.name : 'Now Playing'}</h1>
+          <p className="feature-meta">
+            <span>Season {currentSeasonStr}, Episode {currentEpisodeStr}</span>
+            {show?.genres?.length ? <span>{show.genres.slice(0, 3).map(g => g.name).join(' / ')}</span> : null}
+            {show && show.vote_average > 0 && <span className="star-rating">★ {show.vote_average.toFixed(1)}</span>}
+          </p>
+        </div>
+        <div className="tv-watch-nav-btns">
+          {prevLink ? <Link href={prevLink} className="btn-secondary">{arrowL} Prev</Link> : <span className="btn-secondary tv-nav-disabled" aria-disabled="true">{arrowL} Prev</span>}
+          {nextLink ? <Link href={nextLink} className="btn-primary">Next {arrowR}</Link> : <span className="btn-secondary tv-nav-disabled" aria-disabled="true">Next {arrowR}</span>}
+        </div>
+      </header>
+
+      <div className="watch-layout">
+        <div className="watch-player">
+          <VideoPlayer type="tv" tmdbId={tmdb_id} season={currentSeasonStr} episode={currentEpisodeStr} />
+          <p className="watch-notice">If the stream does not load, the episode may not be available yet. Try another server or check back later.</p>
+          {show && (
+            <WatchTabs
+              tabs={[
+                { id: 'overview', label: 'Overview', content: <p className="title-overview">{show.overview || 'No overview available.'}</p> },
+                {
+                  id: 'cast', label: 'Cast & Crew',
+                  content: cast.length ? (
+                    <ul className="watch-cast">
+                      {cast.map(p => <li key={p.id}><strong>{p.name}</strong>{p.character && <span>{p.character}</span>}</li>)}
+                    </ul>
+                  ) : <p className="title-overview">No cast information available.</p>,
+                },
+                { id: 'details', label: 'Details', content: <DetailsList rows={detailRows(show)} /> },
+              ]}
+            />
+          )}
+        </div>
+
         <div className="tv-watch-sidebar-col">
           <SidebarEpisodes
             tmdbId={tmdb_id}
@@ -81,247 +121,18 @@ export default async function TVWatchPage({
             currentEpisode={currentEpisode}
           />
         </div>
-
-        {/* ── Right: Player + Controls ──────────────────── */}
-        <div className="tv-watch-main-col">
-          {/* Header */}
-          <div className="tv-watch-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-              <div
-                style={{
-                  width: '4px',
-                  height: '24px',
-                  background: 'var(--accent)',
-                  borderRadius: '2px',
-                  flexShrink: 0,
-                  boxShadow: '0 0 10px var(--accent-glow)',
-                }}
-              />
-              <h1 className="tv-watch-title">
-                {show ? show.name : 'Now Playing'}
-                <span className="tv-watch-ep-label">
-                  S{currentSeasonStr}:E{currentEpisodeStr}
-                </span>
-              </h1>
-            </div>
-
-            {/* Prev / Next */}
-            <div className="tv-watch-nav-btns">
-              {prevLink ? (
-                <Link href={prevLink} className="tv-nav-btn tv-nav-btn--ghost">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
-                  </svg>
-                  Prev
-                </Link>
-              ) : (
-                <div className="tv-nav-btn tv-nav-btn--disabled">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
-                  </svg>
-                  Prev
-                </div>
-              )}
-
-              {nextLink ? (
-                <Link href={nextLink} className="tv-nav-btn tv-nav-btn--accent">
-                  Next
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14" /><path d="M12 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              ) : (
-                <div className="tv-nav-btn tv-nav-btn--disabled">
-                  Next
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14" /><path d="M12 5l7 7-7 7" />
-                  </svg>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Player */}
-          <VideoPlayer
-            type="tv"
-            tmdbId={tmdb_id}
-            season={currentSeasonStr}
-            episode={currentEpisodeStr}
-          />
-
-          {/* Notice */}
-          <div className="tv-watch-notice">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: '1px' }}>
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.6, margin: 0 }}>
-              If the stream does not load, the episode may not be currently available.{' '}
-              <span style={{ color: 'var(--text-secondary)' }}>Try another server or check back later.</span>
-            </p>
-          </div>
-        </div>
       </div>
 
-      <style>{`
-        /* ── Root ─────────────────────────────────────── */
-        .tv-watch-root {
-          background: var(--bg-primary);
-          padding: 0.75rem clamp(0.75rem, 2vw, 1.25rem) 1.5rem;
-          padding-top: calc(var(--nav-height) + 0.75rem);
-        }
-        .tv-watch-container {
-          max-width: 1400px;
-          margin: 0 auto;
-          display: grid;
-          grid-template-columns: 320px 1fr;
-          gap: 1.5rem;
-          align-items: start;
-        }
-
-        /* ── Sidebar column ───────────────────────────── */
-        .tv-watch-sidebar-col {
-          position: sticky;
-          top: calc(var(--nav-height) + 1rem);
-          height: calc(100vh - var(--nav-height) - 2.5rem);
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-        }
-
-        /* ── Main column ──────────────────────────────── */
-        .tv-watch-main-col {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-          min-width: 0;
-        }
-
-        /* ── Header ───────────────────────────────────── */
-        .tv-watch-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 0.75rem;
-          flex-wrap: wrap;
-        }
-        .tv-watch-title {
-          font-size: clamp(1rem, 2vw, 1.3rem);
-          font-weight: 800;
-          letter-spacing: -0.02em;
-          color: var(--text-primary);
-          display: flex;
-          align-items: center;
-          gap: 0.6rem;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          margin: 0;
-        }
-        .tv-watch-ep-label {
-          color: var(--text-muted);
-          font-weight: 600;
-          font-size: 0.95rem;
-        }
-
-        /* ── Nav buttons ──────────────────────────────── */
-        .tv-watch-nav-btns {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          flex-shrink: 0;
-        }
-        .tv-nav-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          padding: 0.45rem 0.85rem;
-          border-radius: 8px;
-          font-size: 0.8rem;
-          font-weight: 600;
-          text-decoration: none;
-          transition: all 0.2s;
-          white-space: nowrap;
-        }
-        .tv-nav-btn--ghost {
-          background: rgba(255,255,255,0.05);
-          border: 1px solid rgba(255,255,255,0.1);
-          color: var(--text-primary);
-        }
-        .tv-nav-btn--ghost:hover {
-          background: rgba(255,255,255,0.1);
-          border-color: rgba(255,255,255,0.2);
-        }
-        .tv-nav-btn--accent {
-          background: var(--accent);
-          border: 1px solid var(--accent-dark);
-          color: #fff;
-          box-shadow: 0 4px 12px var(--accent-glow);
-        }
-        .tv-nav-btn--accent:hover {
-          background: var(--accent-dark);
-          transform: translateY(-1px);
-        }
-        .tv-nav-btn--disabled {
-          background: rgba(255,255,255,0.02);
-          border: 1px solid rgba(255,255,255,0.05);
-          color: var(--text-muted);
-          cursor: not-allowed;
-        }
-
-        /* ── Notice ───────────────────────────────────── */
-        .tv-watch-notice {
-          display: flex;
-          align-items: flex-start;
-          gap: 0.6rem;
-          padding: 0.85rem 1rem;
-          background: rgba(255,255,255,0.03);
-          border: 1px solid var(--border);
-          border-radius: 10px;
-        }
-
-        /* ── Responsive ───────────────────────────────── */
-
-        /* Tablet: narrow sidebar */
-        @media (max-width: 1024px) {
-          .tv-watch-container {
-            grid-template-columns: 230px 1fr;
-          }
-        }
-
-        /* Mobile/small tablet: stack vertically, player first */
-        @media (max-width: 768px) {
-          .tv-watch-container {
-            grid-template-columns: 1fr;
-            grid-template-rows: auto auto;
-          }
-          /* Player column comes first visually */
-          .tv-watch-main-col {
-            order: 1;
-          }
-          .tv-watch-sidebar-col {
-            order: 2;
-            position: static;
-            max-height: none;
-            overflow: visible;
-          }
-        }
-
-        @media (max-width: 480px) {
-          .tv-watch-root {
-            padding: 0.75rem 0.75rem;
-            padding-top: calc(var(--nav-height) + 0.75rem);
-          }
-          .tv-watch-title {
-            font-size: 0.95rem;
-          }
-          .tv-nav-btn {
-            padding: 0.4rem 0.65rem;
-            font-size: 0.75rem;
-          }
-        }
-      `}</style>
+      {similar.length > 0 && (
+        <div className="catalog-collection">
+          <PosterRail title="You May Also Like">
+            {similar.slice(0, 12).map(m => (
+              <PosterCard key={m.id} href={`/tv/${m.id}`} title={'name' in m ? m.name : m.title} poster={m.poster_path}
+                year={('first_air_date' in m ? m.first_air_date : m.release_date)?.slice(0, 4)} rating={m.vote_average} inRow />
+            ))}
+          </PosterRail>
+        </div>
+      )}
     </div>
   );
 }

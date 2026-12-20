@@ -102,21 +102,19 @@ export default function EpisodeSelector({ showId, showName, seasons, defaultSeas
                   gap: '1rem',
                   padding: '1rem',
                   background: ep.episode_number === currentEpisode && selectedSeason === defaultSeason
-                    ? 'rgba(229, 9, 20, 0.08)'
+                    ? 'rgb(var(--accent-rgb) / 0.08)'
                     : 'rgba(255, 255, 255, 0.02)',
                   border: ep.episode_number === currentEpisode && selectedSeason === defaultSeason
-                    ? '1px solid rgba(229, 9, 20, 0.45)'
+                    ? '1px solid rgb(var(--accent-rgb) / 0.45)'
                     : '1px solid var(--border)',
                   borderRadius: '12px',
                   alignItems: 'center',
-                  boxShadow: ep.episode_number === currentEpisode && selectedSeason === defaultSeason
-                    ? '0 0 16px rgba(229, 9, 20, 0.12)'
-                    : 'none',
+                  flexWrap: 'wrap',
                   transition: 'all 0.2s ease',
                 }}
               >
                 {/* Thumbnail */}
-                <div style={{ flexShrink: 0, width: '160px', aspectRatio: '16/9', borderRadius: '8px', overflow: 'hidden', background: 'var(--bg-card)', position: 'relative' }}>
+                <div style={{ flexShrink: 0, width: 'clamp(84px, 20vw, 160px)', aspectRatio: '16/9', borderRadius: '8px', overflow: 'hidden', background: 'var(--bg-card)', position: 'relative' }}>
                   {ep.still_path ? (
                     <Image
                       src={`https://image.tmdb.org/t/p/w300${ep.still_path}`}
@@ -145,11 +143,10 @@ export default function EpisodeSelector({ showId, showName, seasons, defaultSeas
                     {ep.episode_number === currentEpisode && selectedSeason === defaultSeason && (
                       <span style={{
                         display: 'inline-flex', alignItems: 'center', gap: '4px',
-                        background: 'var(--accent)', color: '#fff',
+                        background: 'var(--accent)', color: 'var(--accent-ink)',
                         fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.05em',
                         padding: '2px 8px', borderRadius: '100px',
                         textTransform: 'uppercase', flexShrink: 0,
-                        boxShadow: '0 0 8px rgba(229,9,20,0.4)'
                       }}>
                         <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#fff', display: 'inline-block' }} />
                         Now Playing
@@ -157,42 +154,18 @@ export default function EpisodeSelector({ showId, showName, seasons, defaultSeas
                     )}
                   </div>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.5 }}>
-                    {ep.overview || "No exact overview provided..."}
+                    {ep.overview || 'Overview unavailable.'}
                   </p>
                 </div>
                 
-                {/* Play Button */}
-                <Link 
+                <Link
                   href={`/watch/tv/${showId}/${selectedSeason}/${ep.episode_number}`}
-                  style={{ flexShrink: 0 }}
+                  className="episode-play"
+                  aria-label={`Play episode ${ep.episode_number}: ${ep.name}`}
                 >
-                  <button 
-                    style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '50%',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: 'var(--text-primary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.background = 'var(--accent)';
-                      e.currentTarget.style.borderColor = 'var(--accent)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
-                      e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                    }}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: '4px' }}>
-                      <polygon points="5,3 19,12 5,21" />
-                    </svg>
-                  </button>
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="7,4 20,12 7,20" />
+                  </svg>
                 </Link>
 
               </motion.div>

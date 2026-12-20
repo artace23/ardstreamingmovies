@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ChevronLeft, ChevronRight, Info, Play } from 'lucide-react';
+import SaveButton from './SaveButton';
 
 export type HeroSlide = {
   key: string;
@@ -13,6 +15,9 @@ export type HeroSlide = {
   overview: string;
   backdrop: string;
   genres: string[];
+  runtime?: string;
+  poster: string | null;
+  id: number;
   watchHref: string;
   detailHref: string;
 };
@@ -56,17 +61,19 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                 <h1>{slide.title}</h1>
                 <p className="feature-meta">
                   {slide.year && <span>{slide.year}</span>}
+                  {slide.runtime && <span>{slide.runtime}</span>}
                   {slide.genres.length > 0 && <span>{slide.genres.join(' • ')}</span>}
                   {slide.rating > 0 && <span className="star-rating">★ {slide.rating.toFixed(1)}</span>}
                 </p>
                 {slide.overview && <p className="feature-overview">{slide.overview}</p>}
                 <div className="hero-actions">
                   <Link className="btn-primary" href={slide.watchHref} tabIndex={active ? 0 : -1}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg> Watch Now
+                    <Play size={16} fill="currentColor" aria-hidden="true" /> Watch Now
                   </Link>
                   <Link className="btn-secondary" href={slide.detailHref} tabIndex={active ? 0 : -1}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" strokeLinecap="round" /></svg> More Info
+                    <Info size={16} aria-hidden="true" /> More Info
                   </Link>
+                  <SaveButton entry={{ type: slide.kind, id: slide.id, title: slide.title, poster: slide.poster, year: slide.year, rating: slide.rating }} />
                 </div>
               </div>
             </div>
@@ -81,8 +88,8 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             ))}
           </div>
           <div className="rail-actions">
-            <button type="button" onClick={() => go(index - 1)} aria-label="Previous featured title">←</button>
-            <button type="button" onClick={() => go(index + 1)} aria-label="Next featured title">→</button>
+            <button type="button" onClick={() => go(index - 1)} aria-label="Previous featured title"><ChevronLeft size={18} aria-hidden="true" /></button>
+            <button type="button" onClick={() => go(index + 1)} aria-label="Next featured title"><ChevronRight size={18} aria-hidden="true" /></button>
           </div>
         </div>
       )}

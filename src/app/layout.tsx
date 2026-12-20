@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
+import { LibraryProvider } from "@/components/LibraryProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,10 +31,12 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <Suspense fallback={<header className="site-header" />}>
-          <Navbar />
-        </Suspense>
-        <main className="site-main">{children}</main>
+        <LibraryProvider>
+          <Suspense fallback={<header className="site-header" />}>
+            <Navbar />
+          </Suspense>
+          <main className="site-main">{children}</main>
+        </LibraryProvider>
         <footer className="site-footer">
           <div className="page-width site-footer-inner">
             <span>ArdStreaming</span>

@@ -1,35 +1,32 @@
-import TitleDetail from '@/components/TitleDetail';
-import axios from 'axios';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import EpisodeSelector from '@/components/EpisodeSelector';
+import ErrorState from '@/components/ErrorState';
+import TitleDetail from '@/components/TitleDetail';
+import { isValidId, list, tmdb } from '@/lib/tmdb';
 import type { TVShow } from '@/lib/types';
 
-async function getTVShow(id: string) {
-  const apiKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  const showRes = await axios.get(
-    `https://api.themoviedb.org/3/tv/${id}?api_key=${apiKey}&append_to_response=external_ids,credits`
-  );
-  return showRes.data;
-}
+type Params = { params: Promise<{ id: string }> };
 
-async function getSimilar(id: string) {
-  const apiKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  const res = await axios.get(
-    `https://api.themoviedb.org/3/tv/${id}/similar?api_key=${apiKey}`
-  );
-  return res.data.results;
-}
-
-export default async function TVShowDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const show: TVShow = await getTVShow(id);
-  const similar: TVShow[] = await getSimilar(id);
+  const show = isValidId(id) ? await tmdb<TVShow>(`/tv/${id}`) : null;
+  return { title: show ? `${show.name} – ArdStreaming` : 'ArdStreaming' };
+}
+
+export default async function TVShowDetail({ params }: Params) {
+  const { id } = await params;
+  if (!isValidId(id)) notFound();
+
+  const [show, similar, recommended] = await Promise.all([
+    tmdb<TVShow>(`/tv/${id}`, { append_to_response: 'external_ids,credits' }),
+    list(`/tv/${id}/similar`),
+    list(`/tv/${id}/recommendations`),
+  ]);
+  if (!show) return <ErrorState title="This show couldn’t be loaded" retryHref={`/tv/${id}`} />;
 
   return (
-    <TitleDetail title={show} similar={similar}>
+    <TitleDetail title={show} similar={similar} recommended={recommended}>
       <EpisodeSelector showId={id} showName={show.name} seasons={show.seasons ?? []} />
     </TitleDetail>
   );

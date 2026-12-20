@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export default function PosterRail({ title, children }: { title: string; children: ReactNode }) {
+export default function PosterRail({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [previous, setPrevious] = useState(false);
   const [next, setNext] = useState(false);
@@ -40,8 +42,9 @@ export default function PosterRail({ title, children }: { title: string; childre
       <div className="catalog-heading">
         <h2 className="section-heading">{title}</h2>
         <div className="rail-actions">
-          <button type="button" onClick={() => move(-1)} disabled={!previous} aria-label={`Previous titles in ${title}`}>←</button>
-          <button type="button" onClick={() => move(1)} disabled={!next} aria-label={`Next titles in ${title}`}>→</button>
+          {href && <Link href={href} className="see-all">See all</Link>}
+          <button type="button" onClick={() => move(-1)} disabled={!previous} aria-label={`Previous titles in ${title}`}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button type="button" onClick={() => move(1)} disabled={!next} aria-label={`Next titles in ${title}`}><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
       <div className="catalog-row" ref={ref}>{children}</div>

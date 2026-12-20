@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useLibrary, type LibraryEntry } from './LibraryProvider';
 
 type Server = {
   name: string;
@@ -13,9 +15,23 @@ interface VideoPlayerProps {
   tmdbId?: string;
   season?: string;
   episode?: string;
+  /** Shown in the "Now playing" bar. */
+  title: string;
+  subtitle?: string;
+  /** Recorded in watch history (that the title was opened, never progress). */
+  historyEntry: Omit<LibraryEntry, 'at'>;
+  /** Extra controls on the right of the bar, e.g. previous / next episode. */
+  controls?: ReactNode;
 }
 
-export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: VideoPlayerProps) {
+type PlayerState = 'loading' | 'loaded' | 'slow';
+
+// A cross-origin iframe doesn't say whether the stream plays, only that its page loaded.
+const SLOW_AFTER_MS = 20000;
+const SWITCH_COOLDOWN_MS = 800;
+const SERVER_KEY = 'ard:server';
+
+export default function VideoPlayer({ type, imdbId, tmdbId, season, episode, title, subtitle, historyEntry, controls }: VideoPlayerProps) {
   // Using user's requested custom colors for VidLink
   const customColors = `primaryColor=8b5cf6&secondaryColor=a79bc4&iconColor=f6f3ff&icons=vid&player=default&title=true&poster=true&autoplay=false&nextbutton=false`;
 
@@ -58,106 +74,129 @@ export default function VideoPlayer({ type, imdbId, tmdbId, season, episode }: V
   ];
 
   const servers = type === 'movie' ? movieServers : tvServers;
-  const [activeServer, setActiveServer] = useState(0);
-  // iframeKey forces the iframe to fully remount (destroy old connection) when switching servers
-  const [iframeKey, setIframeKey] = useState(`server-0`);
-  const [isLoading, setIsLoading] = useState(true);
+  const { recordOpened, ready: libraryReady } = useLibrary();
 
-  const handleServerChange = useCallback((index: number) => {
-    if (index === activeServer) return;
-    setIsLoading(true);
-    setActiveServer(index);
-    // Unique key ensures the old iframe is unmounted and its network connections are killed
-    setIframeKey(`server-${index}-${Date.now()}`);
-  }, [activeServer]);
+  const [active, setActive] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [state, setState] = useState<PlayerState>('loading');
+  const [slowServers, setSlowServers] = useState<number[]>([]);
+  const [locked, setLocked] = useState(false);
+  // Changing the key remounts the iframe, which drops the previous server's connection.
+  const [frameKey, setFrameKey] = useState(0);
+  const lockTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const handleIframeLoad = useCallback(() => {
-    setIsLoading(false);
+  // Reopen on the server the viewer used last (stored in this browser only).
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(SERVER_KEY));
+    if (Number.isInteger(saved) && saved >= 0 && saved < 4) setActive(saved);
+    setMounted(true);
+    return () => clearTimeout(lockTimer.current);
   }, []);
 
+  // Flag a server that never finishes loading.
+  useEffect(() => {
+    if (!mounted || state !== 'loading') return;
+    const timer = setTimeout(() => {
+      setState('slow');
+      setSlowServers(list => (list.includes(active) ? list : [...list, active]));
+    }, SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [mounted, state, active, frameKey]);
+
+  // Record that this title/episode was opened, once the library has loaded.
+  const { type: hType, id: hId, season: hSeason, episode: hEpisode } = historyEntry;
+  useEffect(() => {
+    if (libraryReady) recordOpened(historyEntry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryReady, hType, hId, hSeason, hEpisode]);
+
+  const switchServer = useCallback((index: number) => {
+    if (index === active || locked) return;
+    setLocked(true);
+    lockTimer.current = setTimeout(() => setLocked(false), SWITCH_COOLDOWN_MS);
+    setActive(index);
+    setState('loading');
+    setFrameKey(k => k + 1);
+    localStorage.setItem(SERVER_KEY, String(index));
+  }, [active, locked]);
+
+  const retry = useCallback(() => {
+    setSlowServers(list => list.filter(i => i !== active));
+    setState('loading');
+    setFrameKey(k => k + 1);
+  }, [active]);
+
+  const nextServer = (active + 1) % servers.length;
+  const status = { loading: 'Connecting…', loaded: 'Player loaded', slow: 'No response' }[state];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div className="player-servers" role="group" aria-label="Playback server">
-        <span>Stream server:</span>
-        {servers.map((server, index) => (
-          <button
-            key={server.name}
-            onClick={() => handleServerChange(index)}
-            aria-pressed={activeServer === index}
-          >
-            {server.name}
-          </button>
-        ))}
-      </div>
-
-      <div className="player-frame">
-        <div style={{ position: 'relative', paddingTop: '56.25%' }}>
-          {/* Loading overlay — shown while iframe is initializing */}
-          {isLoading && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--bg-secondary)',
-                zIndex: 10,
-                gap: '1rem',
-              }}
-            >
-              <div
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  border: '3px solid var(--border)',
-                  borderTop: '3px solid var(--accent)',
-                  borderRadius: '50%',
-                  animation: 'spin 0.8s linear infinite',
-                }}
-              />
-              <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 500 }}>
-                Loading {servers[activeServer].name}...
-              </span>
-            </div>
-          )}
-
-          {/*
-            key={iframeKey} — forces React to fully destroy and recreate the iframe
-            when switching servers, which immediately kills the previous server's
-            network connection and stops it from consuming bandwidth.
-            loading="lazy" — defers loading until the iframe is in the viewport.
-          */}
-          <iframe
-            key={iframeKey}
-            src={servers[activeServer].getUrl()}
-            title={"Video player"}
-            allow="autoplay; fullscreen"
-            loading="lazy"
-            scrolling="no"
-            onLoad={handleIframeLoad}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              display: 'block',
-              overflow: 'hidden',
-              background: '#000'
-            }}
-          />
+    <section className="player-section" id="player" aria-label="Video player">
+      <div className="now-playing">
+        <div className="now-playing-copy">
+          <span className="now-playing-label"><span className="live-dot" aria-hidden="true" /> Now playing</span>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        <div className="now-playing-side">
+          <span className="player-status" data-state={state} role="status">{status}</span>
+          {controls}
         </div>
       </div>
 
-      {/* Spinner keyframe injected inline for self-contained component */}
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
-    </div>
+      <div className="player-frame">
+        <div className="player-ratio">
+          {mounted && (
+            <iframe
+              key={`${active}-${frameKey}`}
+              src={servers[active].getUrl()}
+              title={`${title} video player, ${servers[active].name}`}
+              allow="autoplay; fullscreen"
+              loading="lazy"
+              scrolling="no"
+              onLoad={() => setState(s => (s === 'loading' || s === 'slow' ? 'loaded' : s))}
+              onError={() => setState('slow')}
+            />
+          )}
+          {state === 'loading' && (
+            <div className="player-overlay" role="status">
+              <Loader2 className="spin" size={34} aria-hidden="true" />
+              <p>Connecting to {servers[active].name}…</p>
+            </div>
+          )}
+          {state === 'slow' && (
+            <div className="player-overlay player-overlay--error" role="alert">
+              <TriangleAlert size={34} aria-hidden="true" />
+              <p><strong>{servers[active].name} isn’t responding.</strong></p>
+              <p>The stream may be down or blocked. Retry, or switch to another server.</p>
+              <div className="hero-actions">
+                <button type="button" className="btn-primary" onClick={retry}><RefreshCw size={16} aria-hidden="true" /> Retry</button>
+                <button type="button" className="btn-secondary" onClick={() => switchServer(nextServer)} disabled={locked}>Try {servers[nextServer].name}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="server-picker" role="group" aria-label="Stream server">
+        <span className="server-picker-label">Stream server</span>
+        <div className="server-list">
+          {servers.map((server, index) => {
+            const isActive = index === active;
+            const flagged = slowServers.includes(index) && !(isActive && state === 'loaded');
+            return (
+              <button key={server.name} type="button" className="server-btn" aria-pressed={isActive} disabled={locked && !isActive}
+                data-state={isActive ? state : flagged ? 'slow' : 'idle'} onClick={() => switchServer(index)}>
+                {isActive && state === 'loading' && <Loader2 className="spin" size={14} aria-hidden="true" />}
+                {flagged && <AlertTriangle size={14} aria-hidden="true" />}
+                <span>{server.name}</span>
+                {isActive && <span className="server-tag">Selected</span>}
+                {flagged && !isActive && <span className="visually-hidden">, didn’t respond earlier</span>}
+              </button>
+            );
+          })}
+        </div>
+        <p className="server-help">If nothing plays, retry or pick another server. A loaded player doesn’t guarantee the stream is available.</p>
+      </div>
+    </section>
   );
 }

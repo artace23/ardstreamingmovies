@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -24,28 +23,34 @@ export default function SearchBar() {
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+
+  // Debounced; each keystroke cancels the previous request so only the latest query is fetched.
   useEffect(() => {
-    const fetchResults = async () => {
-      if (query.trim().length < 2) {
-        setResults([]);
-        setShowDropdown(false);
-        return;
-      }
+    const term = query.trim();
+    if (term.length < 2) {
+      setResults([]);
+      setStatus('idle');
+      setShowDropdown(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setStatus('loading');
+      setShowDropdown(true);
       try {
-        const response = await axios.get(
-          `https://api.themoviedb.org/3/search/multi?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}&query=${encodeURIComponent(query)}`
-        );
-        // Filter out people, just keep movies and tv
-        const filtered = response.data.results.filter((res: SearchResult) => res.media_type === 'movie' || res.media_type === 'tv');
-        setResults(filtered);
-        setShowDropdown(true);
-      } catch {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error('search failed');
+        const data = (await res.json()) as { results: SearchResult[] };
+        setResults(data.results);
+        setStatus('idle');
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return;
         setResults([]);
-        setShowDropdown(false);
+        setStatus('error');
       }
-    };
-    const debounce = setTimeout(fetchResults, 300);
-    return () => clearTimeout(debounce);
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
   useEffect(() => {
@@ -116,6 +121,7 @@ export default function SearchBar() {
           placeholder="Search movies and shows..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { setShowDropdown(false); (e.target as HTMLInputElement).blur(); } }}
           onFocus={() => {
             setIsFocused(true);
             if (results.length > 0) setShowDropdown(true);
@@ -165,7 +171,7 @@ export default function SearchBar() {
 
       {/* Dropdown */}
       <AnimatePresence>
-        {showDropdown && results.length > 0 && (
+        {showDropdown && (
           <motion.div
             initial={{ opacity: 0, y: -8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -186,6 +192,9 @@ export default function SearchBar() {
               overflowY: 'auto',
             }}
           >
+            {status === 'loading' && results.length === 0 && <p className="search-status" role="status">Searching…</p>}
+            {status === 'error' && <p className="search-status" role="alert">Search is unavailable right now. Try again in a moment.</p>}
+            {status === 'idle' && results.length === 0 && <p className="search-status" role="status">No results for “{query.trim()}”.</p>}
             {results.slice(0, 8).map((result, i) => (
               <Link
                 href={`/${result.media_type}/${result.id}`}
@@ -240,7 +249,7 @@ export default function SearchBar() {
                           fontSize: '1.2rem',
                         }}
                       >
-                        🎬
+                        
                       </div>
                     )}
                   </div>

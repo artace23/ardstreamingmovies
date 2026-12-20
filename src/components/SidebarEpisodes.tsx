@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Season, Episode, Genre } from '@/lib/types';
 
@@ -49,10 +48,9 @@ export default function SidebarEpisodes({
     const fetchEpisodes = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(
-          `https://api.themoviedb.org/3/tv/${tmdbId}/season/${selectedSeason}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`
-        );
-        setEpisodes(res.data.episodes);
+        const res = await fetch(`/api/tv/${tmdbId}/season/${selectedSeason}`);
+        if (!res.ok) throw new Error('episodes unavailable');
+        setEpisodes(((await res.json()) as { episodes: Episode[] }).episodes);
       } catch {
         setEpisodes([]);
       } finally {
@@ -461,7 +459,7 @@ export default function SidebarEpisodes({
           letter-spacing: 0.06em;
           text-transform: uppercase;
           background: rgb(var(--accent-rgb) / 0.12);
-          color: var(--accent);
+          color: var(--accent-2);
           border: 1px solid rgb(var(--accent-rgb) / 0.25);
         }
 
@@ -484,7 +482,7 @@ export default function SidebarEpisodes({
         .sb-overview-btn {
           background: none;
           border: none;
-          color: var(--accent);
+          color: var(--accent-2);
           font-size: 0.7rem;
           font-weight: 600;
           cursor: pointer;
@@ -716,7 +714,7 @@ export default function SidebarEpisodes({
           gap: 3px;
           font-size: 0.6rem;
           font-weight: 700;
-          color: var(--accent);
+          color: var(--accent-2);
           text-transform: uppercase;
           letter-spacing: 0.04em;
         }

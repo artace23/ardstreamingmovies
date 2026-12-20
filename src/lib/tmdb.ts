@@ -4,19 +4,43 @@ export type Media = Movie | TVShow;
 export type MediaType = 'movie' | 'tv';
 
 const BASE = 'https://api.themoviedb.org/3';
+const TIMEOUT_MS = 8000;
+const MAX_ATTEMPTS = 3;
 
+// Server-only key. NEXT_PUBLIC_TMDB_API_KEY stays supported so existing deployments keep working.
+const apiKey = () => process.env.TMDB_API_KEY ?? process.env.NEXT_PUBLIC_TMDB_API_KEY ?? '';
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** TMDB ids are positive integers; reject anything else before it reaches a URL. */
+export const isValidId = (value: string) => /^\d{1,10}$/.test(value);
+
+/**
+ * Fetches a TMDB endpoint with a timeout, retries for transient failures
+ * (network errors, 5xx, 429 with Retry-After) and Next's data cache.
+ * Resolves to null when the data is unavailable, so pages can show a fallback.
+ */
 export async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T | null> {
   const url = new URL(BASE + path);
-  url.searchParams.set('api_key', process.env.NEXT_PUBLIC_TMDB_API_KEY ?? '');
+  url.searchParams.set('api_key', apiKey());
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
   }
-  try {
-    const res = await fetch(url, { next: { revalidate: 1800 } });
-    return res.ok ? ((await res.json()) as T) : null;
-  } catch {
-    return null;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const res = await fetch(url, { next: { revalidate: 1800 }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.ok) return (await res.json()) as T;
+      if (res.status !== 429 && res.status < 500) return null; // 404, 401…: retrying will not help
+      if (attempt < MAX_ATTEMPTS) {
+        const retryAfter = Number(res.headers.get('retry-after'));
+        await sleep(Math.min(retryAfter > 0 ? retryAfter * 1000 : 400 * attempt, 3000));
+      }
+    } catch {
+      if (attempt < MAX_ATTEMPTS) await sleep(300 * attempt);
+    }
   }
+  return null;
 }
 
 export async function list(path: string, params?: Record<string, string | number | undefined>) {

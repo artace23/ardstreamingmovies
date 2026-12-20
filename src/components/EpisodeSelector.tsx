@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -27,10 +26,9 @@ export default function EpisodeSelector({ showId, showName, seasons, defaultSeas
     const fetchEpisodes = async () => {
       setLoading(true);
       try {
-        const response = await axios.get(
-          `https://api.themoviedb.org/3/tv/${showId}/season/${selectedSeason}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`
-        );
-        setEpisodes(response.data.episodes);
+        const response = await fetch(`/api/tv/${showId}/season/${selectedSeason}`);
+        if (!response.ok) throw new Error('episodes unavailable');
+        setEpisodes(((await response.json()) as { episodes: Episode[] }).episodes);
       } catch (error) {
         console.error('Error fetching episodes:', error);
       } finally {

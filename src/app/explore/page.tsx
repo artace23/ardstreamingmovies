@@ -72,11 +72,11 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
       {results.length > 0 ? (
         <div className="catalog-grid explore-grid">
           {results.map(m => (
-            <PosterCard key={m.id} href={`/${type}/${m.id}`} title={titleOf(m)} poster={m.poster_path} year={yearOf(m)} rating={m.vote_average} />
+            <PosterCard key={m.id} type={type} id={m.id} title={titleOf(m)} poster={m.poster_path} year={yearOf(m)} rating={m.vote_average} />
           ))}
         </div>
       ) : (
-        <p className="empty-state" role="status">No titles matched these filters.</p>
+        <p className="empty-state" role="status">{data ? 'No titles matched these filters.' : 'Titles couldn’t be loaded right now. Please try again in a moment.'}</p>
       )}
 
       {totalPages > 1 && (

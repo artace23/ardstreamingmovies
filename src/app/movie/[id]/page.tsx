@@ -1,32 +1,28 @@
+import type { Metadata } from 'next';
+import ErrorState from '@/components/ErrorState';
 import TitleDetail from '@/components/TitleDetail';
-import axios from 'axios';
-
+import { isValidId, list, tmdb } from '@/lib/tmdb';
 import type { Movie } from '@/lib/types';
+import { notFound } from 'next/navigation';
 
-async function getMovie(id: string) {
-  const apiKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  const movieRes = await axios.get(
-    `https://api.themoviedb.org/3/movie/${id}?api_key=${apiKey}&append_to_response=external_ids,credits`
-  );
-  return movieRes.data;
-}
+type Params = { params: Promise<{ id: string }> };
 
-async function getSimilar(id: string) {
-  const apiKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-  const res = await axios.get(
-    `https://api.themoviedb.org/3/movie/${id}/similar?api_key=${apiKey}`
-  );
-  return res.data.results;
-}
-
-export default async function MovieDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const movie: Movie = await getMovie(id);
-  const similar: Movie[] = await getSimilar(id);
+  const movie = isValidId(id) ? await tmdb<Movie>(`/movie/${id}`) : null;
+  return { title: movie ? `${movie.title} – ArdStreaming` : 'ArdStreaming' };
+}
 
-  return <TitleDetail title={movie} similar={similar} />;
+export default async function MovieDetail({ params }: Params) {
+  const { id } = await params;
+  if (!isValidId(id)) notFound();
+
+  const [movie, similar, recommended] = await Promise.all([
+    tmdb<Movie>(`/movie/${id}`, { append_to_response: 'external_ids,credits' }),
+    list(`/movie/${id}/similar`),
+    list(`/movie/${id}/recommendations`),
+  ]);
+  if (!movie) return <ErrorState title="This movie couldn’t be loaded" retryHref={`/movie/${id}`} />;
+
+  return <TitleDetail title={movie} similar={similar} recommended={recommended} />;
 }

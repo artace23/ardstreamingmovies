@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
+import { Play } from 'lucide-react';
 import type { Movie, TVShow } from '@/lib/types';
 import { LANGUAGES, formatDate, formatRuntime } from '@/lib/tmdb';
 import CastRail from './CastRail';
 import DetailsList, { type DetailRow } from './DetailsList';
 import PosterCard from './PosterCard';
 import PosterRail from './PosterRail';
+import SaveButton from './SaveButton';
 import ScrollToTop from './ScrollToTop';
-import Link from 'next/link';
+import TmdbImage from './TmdbImage';
 
 type Props = {
   title: Movie | TVShow;
   similar: (Movie | TVShow)[];
+  recommended?: (Movie | TVShow)[];
   children?: ReactNode;
 };
 
@@ -29,7 +33,7 @@ export function detailRows(title: Movie | TVShow): DetailRow[] {
   ];
 }
 
-export default function TitleDetail({ title, similar, children }: Props) {
+export default function TitleDetail({ title, similar, recommended = [], children }: Props) {
   const movie = 'title' in title ? title : null;
   const show = 'name' in title ? title : null;
   const name = movie?.title ?? show?.name;
@@ -48,9 +52,9 @@ export default function TitleDetail({ title, similar, children }: Props) {
         )}
         <div className="page-width title-detail-inner">
           <div className="title-detail-layout">
-            {title.poster_path && (
-              <Image className="title-detail-poster" src={`https://image.tmdb.org/t/p/w500${title.poster_path}`} alt={`${name} poster`} width={260} height={390} priority />
-            )}
+            <div className="title-detail-poster">
+              <TmdbImage path={title.poster_path} size="w500" alt={`${name} poster`} sizes="(max-width: 520px) 40vw, 260px" priority />
+            </div>
             <div className="title-detail-copy">
               <span className="badge">{movie ? 'Movie' : 'TV Series'}</span>
               <h1>{name}</h1>
@@ -64,9 +68,10 @@ export default function TitleDetail({ title, similar, children }: Props) {
               {watchHref && (
                 <div className="hero-actions">
                   <Link className="btn-primary" href={watchHref}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z" /></svg>
+                    <Play size={16} fill="currentColor" aria-hidden="true" />
                     {movie ? 'Watch Now' : 'Watch S1 E1'}
                   </Link>
+                  <SaveButton entry={{ type: movie ? 'movie' : 'tv', id: title.id, title: name ?? '', poster: title.poster_path, year, rating: title.vote_average }} />
                 </div>
               )}
             </div>
@@ -77,19 +82,27 @@ export default function TitleDetail({ title, similar, children }: Props) {
       <div className="page-width detail-content">
         <CastRail cast={title.credits?.cast ?? []} />
         {children}
-        {similar.length > 0 && (
-          <div className="catalog-collection">
-            <PosterRail title="You May Also Like">
-              {similar.slice(0, 12).map(item => {
-                const isMovie = 'title' in item;
-                return (
-                  <PosterCard key={item.id} href={`/${isMovie ? 'movie' : 'tv'}/${item.id}`} title={isMovie ? item.title : item.name}
-                    poster={item.poster_path} year={(isMovie ? item.release_date : item.first_air_date)?.slice(0, 4)} rating={item.vote_average} inRow />
-                );
-              })}
-            </PosterRail>
-          </div>
-        )}
+        {[
+          { heading: 'Recommended for You', items: recommended },
+          { heading: movie ? 'Similar Movies' : 'Similar TV Shows', items: similar },
+        ].map(({ heading, items }, i, all) => {
+          // Skip titles already shown in an earlier rail.
+          const shown = new Set(all.slice(0, i).flatMap(rail => rail.items.map(m => m.id)));
+          const fresh = items.filter(m => !shown.has(m.id) && m.poster_path).slice(0, 12);
+          return fresh.length > 0 && (
+            <div key={heading} className="catalog-collection">
+              <PosterRail title={heading}>
+                {fresh.map(item => {
+                  const isMovie = 'title' in item;
+                  return (
+                    <PosterCard key={item.id} type={isMovie ? 'movie' : 'tv'} id={item.id} title={isMovie ? item.title : item.name}
+                      poster={item.poster_path} year={(isMovie ? item.release_date : item.first_air_date)?.slice(0, 4)} rating={item.vote_average} inRow />
+                  );
+                })}
+              </PosterRail>
+            </div>
+          );
+        })}
       </div>
     </>
   );

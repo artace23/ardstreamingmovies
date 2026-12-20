@@ -1,82 +1,86 @@
-import Image from 'next/image';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import DetailsList from '@/components/DetailsList';
+import ErrorState from '@/components/ErrorState';
 import PosterCard from '@/components/PosterCard';
 import PosterRail from '@/components/PosterRail';
-import VideoPlayer from '@/components/VideoPlayer';
-import WatchTabs from '@/components/WatchTabs';
 import { detailRows } from '@/components/TitleDetail';
+import VideoPlayer from '@/components/VideoPlayer';
+import WatchPreview from '@/components/WatchPreview';
+import WatchTabs from '@/components/WatchTabs';
 import { formatRuntime, list, tmdb } from '@/lib/tmdb';
 import type { Movie } from '@/lib/types';
 
-export default async function WatchPage({
-  params,
-}: {
-  params: Promise<{ imdb_id: string }>;
-}) {
-  const { imdb_id } = await params;
-  if (!imdb_id) return notFound();
+type Params = { params: Promise<{ imdb_id: string }> };
 
-  const found = await tmdb<{ movie_results: { id: number }[] }>(`/find/${encodeURIComponent(imdb_id)}`, { external_source: 'imdb_id' });
-  const tmdbId = found?.movie_results[0]?.id;
+const resolveMovie = async (imdbId: string) => {
+  const found = await tmdb<{ movie_results: { id: number }[] }>(`/find/${encodeURIComponent(imdbId)}`, { external_source: 'imdb_id' });
+  return found?.movie_results[0]?.id;
+};
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { imdb_id } = await params;
+  const id = /^tt\d+$/.test(imdb_id) ? await resolveMovie(imdb_id) : undefined;
+  const movie = id ? await tmdb<Movie>(`/movie/${id}`) : null;
+  return { title: movie ? `Watch ${movie.title} – ArdStreaming` : 'Watch – ArdStreaming' };
+}
+
+export default async function WatchPage({ params }: Params) {
+  const { imdb_id } = await params;
+  if (!/^tt\d+$/.test(imdb_id)) notFound();
+
+  // Metadata and streaming are independent: the player renders even when TMDB is unavailable.
+  const tmdbId = await resolveMovie(imdb_id);
   const [movie, similar] = tmdbId
-    ? await Promise.all([tmdb<Movie>(`/movie/${tmdbId}`, { append_to_response: 'credits' }), list(`/movie/${tmdbId}/similar`)])
+    ? await Promise.all([tmdb<Movie>(`/movie/${tmdbId}`, { append_to_response: 'credits' }), list(`/movie/${tmdbId}/recommendations`)])
     : [null, []];
 
-  const year = movie?.release_date?.slice(0, 4);
-  const cast = movie?.credits?.cast.slice(0, 10) ?? [];
+  if (!movie || !tmdbId) {
+    return (
+      <div className="page-width watch-page watch-page--bare">
+        <VideoPlayer type="movie" imdbId={imdb_id} title="Movie" subtitle="Details are unavailable right now" historyEntry={{ type: 'movie', id: 0, title: 'Movie', poster: null }} />
+        <ErrorState title="Movie details couldn’t be loaded" message="The player above still works. Details and recommendations will return when the movie database responds." retryHref={`/watch/${imdb_id}`} />
+      </div>
+    );
+  }
+
+  const year = movie.release_date?.slice(0, 4);
+  const cast = movie.credits?.cast.slice(0, 12) ?? [];
 
   return (
-    <div className="page-width watch-page">
-      {movie && (
-        <header className="watch-head">
-          {movie.poster_path && <Image src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt="" width={96} height={144} />}
-          <div>
-            <span className="badge">Now playing</span>
-            <h1>{movie.title}</h1>
-            <p className="feature-meta">
-              {year && <span>{year}</span>}
-              {movie.genres?.length ? <span>{movie.genres.slice(0, 3).map(g => g.name).join(' / ')}</span> : null}
-              {formatRuntime(movie.runtime) && <span>{formatRuntime(movie.runtime)}</span>}
-              {movie.vote_average > 0 && <span className="star-rating">★ {movie.vote_average.toFixed(1)}</span>}
-            </p>
-          </div>
-        </header>
-      )}
+    <>
+      <WatchPreview kind="movie" id={movie.id} title={movie.title} year={year} rating={movie.vote_average} runtime={formatRuntime(movie.runtime)}
+        genres={movie.genres?.map(g => g.name) ?? []} overview={movie.overview} backdrop={movie.backdrop_path} poster={movie.poster_path} />
 
-      <div className="watch-layout">
-        <div className="watch-player">
-          <VideoPlayer type="movie" imdbId={imdb_id} />
-          <p className="watch-notice">If playback stalls, try another server.</p>
-        </div>
-        {movie && (
-          <WatchTabs
-            tabs={[
-              { id: 'overview', label: 'Overview', content: <p className="title-overview">{movie.overview || 'No overview available.'}</p> },
-              {
-                id: 'cast', label: 'Cast & Crew',
-                content: cast.length ? (
-                  <ul className="watch-cast">
-                    {cast.map(p => <li key={p.id}><strong>{p.name}</strong>{p.character && <span>{p.character}</span>}</li>)}
-                  </ul>
-                ) : <p className="title-overview">No cast information available.</p>,
-              },
-              { id: 'details', label: 'Details', content: <DetailsList title="Details" rows={detailRows(movie)} /> },
-            ]}
-          />
+      <div className="page-width watch-page">
+        <VideoPlayer type="movie" imdbId={imdb_id} title={movie.title} subtitle={[year, formatRuntime(movie.runtime)].filter(Boolean).join(' • ')}
+          historyEntry={{ type: 'movie', id: movie.id, title: movie.title, poster: movie.poster_path, year, rating: movie.vote_average }} />
+
+        <WatchTabs
+          tabs={[
+            {
+              id: 'cast', label: 'Cast & Crew',
+              content: cast.length ? (
+                <ul className="watch-cast">
+                  {cast.map(p => <li key={p.id}><strong>{p.name}</strong>{p.character && <span>{p.character}</span>}</li>)}
+                </ul>
+              ) : <p className="title-overview">No cast information available.</p>,
+            },
+            { id: 'details', label: 'Details', content: <DetailsList rows={detailRows(movie)} /> },
+          ]}
+        />
+
+        {similar.filter(m => m.poster_path).length > 0 && (
+          <div className="catalog-collection">
+            <PosterRail title="You May Also Like">
+              {similar.filter(m => m.poster_path).slice(0, 12).map(m => (
+                <PosterCard key={m.id} type="movie" id={m.id} title={'title' in m ? m.title : m.name} poster={m.poster_path}
+                  year={('release_date' in m ? m.release_date : m.first_air_date)?.slice(0, 4)} rating={m.vote_average} inRow />
+              ))}
+            </PosterRail>
+          </div>
         )}
       </div>
-
-      {similar.length > 0 && (
-        <div className="catalog-collection">
-          <PosterRail title="You May Also Like">
-            {similar.slice(0, 12).map(m => (
-              <PosterCard key={m.id} href={`/movie/${m.id}`} title={'title' in m ? m.title : m.name} poster={m.poster_path}
-                year={('release_date' in m ? m.release_date : m.first_air_date)?.slice(0, 4)} rating={m.vote_average} inRow />
-            ))}
-          </PosterRail>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

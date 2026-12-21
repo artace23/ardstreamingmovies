@@ -8,7 +8,8 @@ import { detailRows } from '@/components/TitleDetail';
 import VideoPlayer from '@/components/VideoPlayer';
 import WatchPreview from '@/components/WatchPreview';
 import WatchTabs from '@/components/WatchTabs';
-import { formatRuntime, list, tmdb } from '@/lib/tmdb';
+import { relatedTitles } from '@/lib/related';
+import { formatRuntime, tmdb } from '@/lib/tmdb';
 import type { Movie } from '@/lib/types';
 
 type Params = { params: Promise<{ imdb_id: string }> };
@@ -32,7 +33,7 @@ export default async function WatchPage({ params }: Params) {
   // Metadata and streaming are independent: the player renders even when TMDB is unavailable.
   const tmdbId = await resolveMovie(imdb_id);
   const [movie, similar] = tmdbId
-    ? await Promise.all([tmdb<Movie>(`/movie/${tmdbId}`, { append_to_response: 'credits' }), list(`/movie/${tmdbId}/recommendations`)])
+    ? await Promise.all([tmdb<Movie>(`/movie/${tmdbId}`, { append_to_response: 'credits' }), relatedTitles('movie', tmdbId)])
     : [null, []];
 
   if (!movie || !tmdbId) {

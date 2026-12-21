@@ -6,24 +6,45 @@ import HeroCarousel, { type HeroSlide } from '@/components/HeroCarousel';
 import PosterCard from '@/components/PosterCard';
 import PosterRail from '@/components/PosterRail';
 import RecommendedForYou from '@/components/RecommendedForYou';
-import { formatRuntime, list, titleOf, tmdb, yearOf, type Media } from '@/lib/tmdb';
+import { Curator, isReleased, todayIso, TV_GENRE, type Curated, type Item } from '@/lib/curate';
+import { formatRuntime, list, titleOf, tmdb, yearOf } from '@/lib/tmdb';
 import type { Genre, Movie, TVShow } from '@/lib/types';
 
-type Item = Media & { media_type?: 'movie' | 'tv'; genre_ids?: number[] };
+const REGION = process.env.TMDB_REGION ?? 'US';
+const THEATRICAL_WINDOW_DAYS = 75;
+const NON_SERIES = [TV_GENRE.talk, TV_GENRE.reality, TV_GENRE.news, TV_GENRE.soap, TV_GENRE.animation].join(',');
 
-const today = () => new Date().toISOString().slice(0, 10);
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+/** TMDB's now-playing list for a region, kept only where the release date confirms it is in theaters. */
+async function inTheaters(): Promise<Item[]> {
+  const pages = await Promise.all([1, 2].map(page => list('/movie/now_playing', { region: REGION, page })));
+  const today = todayIso();
+  const oldest = daysAgo(THEATRICAL_WINDOW_DAYS);
+  return (pages.flat() as Item[])
+    .filter(m => isReleased(m.release_date, today) && m.release_date! >= oldest && (m.vote_count ?? 0) >= 10)
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+}
+
+const tvDiscover = (params: Record<string, string | number>) =>
+  list('/discover/tv', { sort_by: 'popularity.desc', 'first_air_date.lte': todayIso(), ...params });
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   // Preserve old /?category=tv links
   const { category } = await searchParams;
   if (category === 'tv' || category === 'movie') redirect(`/explore?type=${category}`);
 
-  const [trending, popularMovies, popularTv, topMovies, newReleases, movieGenres, tvGenres] = await Promise.all([
+  const [trending, theaters, popularMovies, popularSeries, topMovies, topTv, anime, kdrama, reality, talk, movieGenres, tvGenres] = await Promise.all([
     list('/trending/all/week'),
-    list('/movie/popular'),
-    list('/tv/popular'),
+    inTheaters(),
+    Promise.all([list('/movie/popular'), list('/movie/popular', { page: 2 })]).then(p => p.flat()),
+    tvDiscover({ without_genres: NON_SERIES, 'vote_count.gte': 100 }),
     list('/movie/top_rated'),
-    list('/discover/movie', { sort_by: 'primary_release_date.desc', 'primary_release_date.lte': today(), 'vote_count.gte': 25, 'with_original_language': 'en' }),
+    list('/tv/top_rated'),
+    tvDiscover({ with_genres: TV_GENRE.animation, 'vote_count.gte': 150 }),
+    tvDiscover({ with_original_language: 'ko', with_genres: TV_GENRE.drama, 'vote_count.gte': 50 }),
+    tvDiscover({ with_genres: TV_GENRE.reality, 'vote_count.gte': 50 }),
+    tvDiscover({ with_genres: TV_GENRE.talk, 'vote_count.gte': 30 }),
     tmdb<{ genres: Genre[] }>('/genre/movie/list'),
     tmdb<{ genres: Genre[] }>('/genre/tv/list'),
   ]);
@@ -34,18 +55,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
 
   const genreNames = new Map([...(movieGenres?.genres ?? []), ...(tvGenres?.genres ?? [])].map(g => [g.id, g.name]));
   const trendingItems = (trending as Item[]).filter(m => m.media_type === 'movie' || m.media_type === 'tv');
-  const featured = trendingItems.filter(m => m.backdrop_path).slice(0, 5);
 
-  // Details give the hero its runtime and, for movies, the IMDb id the player route needs.
-  const details = await Promise.all(featured.map(m => tmdb<Movie & TVShow>(`/${m.media_type}/${m.id}`)));
+  // Featured: the week's trending movies that have artwork.
+  const featured = trendingItems.filter(m => m.media_type === 'movie' && m.backdrop_path).slice(0, 5);
+  const details = await Promise.all(featured.map(m => tmdb<Movie & TVShow>(`/movie/${m.id}`)));
 
   const slides: HeroSlide[] = featured.map((m, i) => {
-    const kind = m.media_type as 'movie' | 'tv';
     const d = details[i];
-    const detailHref = `/${kind}/${m.id}`;
+    const detailHref = `/movie/${m.id}`;
     return {
-      key: `${kind}-${m.id}`,
-      kind,
+      key: `movie-${m.id}`,
+      kind: 'movie',
       id: m.id,
       title: titleOf(m),
       year: yearOf(m),
@@ -54,51 +74,47 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
       backdrop: m.backdrop_path as string,
       poster: m.poster_path,
       genres: (m.genre_ids ?? []).map(id => genreNames.get(id)).filter((n): n is string => !!n).slice(0, 3),
-      runtime: kind === 'movie' ? formatRuntime(d?.runtime) ?? undefined : d?.number_of_seasons ? `${d.number_of_seasons} ${d.number_of_seasons === 1 ? 'season' : 'seasons'}` : undefined,
-      watchHref: kind === 'tv' ? `/watch/tv/${m.id}/1/1` : d?.imdb_id ? `/watch/${d.imdb_id}` : detailHref,
+      runtime: formatRuntime(d?.runtime) ?? undefined,
+      watchHref: d?.imdb_id ? `/watch/${d.imdb_id}` : detailHref,
       detailHref,
     };
   });
 
-  // A title appears in the first section that claims it, so rows don't repeat each other.
-  const seen = new Set<string>();
-  const claim = (items: Media[], type: 'movie' | 'tv') => items.filter(m => {
-    const key = `${type}:${m.id}`;
-    if (seen.has(key) || !m.poster_path) return false;
-    seen.add(key);
-    return true;
-  });
-  for (const m of trendingItems) seen.add(`${m.media_type}:${m.id}`);
+  // Sections claim titles in priority order; featured titles are not repeated below.
+  const curator = new Curator();
+  curator.reserve(featured, 'movie');
+  const MIN_ROW = 6;
 
-  const rails = [
-    { title: 'Popular Movies', type: 'movie' as const, href: '/explore?type=movie', items: claim(popularMovies, 'movie') },
-    { title: 'Popular TV Shows', type: 'tv' as const, href: '/explore?type=tv', items: claim(popularTv, 'tv') },
-    { title: 'Top Rated Movies', type: 'movie' as const, href: '/explore?type=movie&sort=vote_average.desc', items: claim(topMovies, 'movie') },
-    { title: 'New Releases', type: 'movie' as const, href: '/explore?type=movie&sort=primary_release_date.desc', items: claim(newReleases, 'movie') },
+  const sections: { title: string; href?: string; items: Curated[]; ranked?: boolean }[] = [
+    { title: 'Trending This Week', items: curator.claim(trendingItems, undefined, { limit: 20, min: MIN_ROW }), ranked: true },
+    { title: 'In Theaters', href: '/explore?type=movie&sort=primary_release_date.desc', items: curator.claim(theaters, 'movie', { limit: 20, min: MIN_ROW }) },
+    { title: 'Popular Movies', href: '/explore?type=movie', items: curator.claim(popularMovies, 'movie', { min: MIN_ROW }) },
+    { title: 'Popular Series', href: '/explore?type=tv', items: curator.claim(popularSeries, 'tv', { min: MIN_ROW }) },
+    { title: 'Top Rated Movies', href: '/explore?type=movie&sort=vote_average.desc', items: curator.claim(topMovies, 'movie', { min: MIN_ROW }) },
+    { title: 'Top Rated TV Shows', href: '/explore?type=tv&sort=vote_average.desc', items: curator.claim(topTv, 'tv', { min: MIN_ROW }) },
+    { title: 'Anime & Animation', href: `/explore?type=tv&genre=${TV_GENRE.animation}`, items: curator.claim(anime, 'tv', { min: MIN_ROW }) },
+    { title: 'Korean Dramas', href: `/explore?type=tv&genre=${TV_GENRE.drama}&lang=ko`, items: curator.claim(kdrama, 'tv', { min: MIN_ROW }) },
+    { title: 'Reality TV', href: `/explore?type=tv&genre=${TV_GENRE.reality}`, items: curator.claim(reality, 'tv', { min: MIN_ROW }) },
+    { title: 'Talk Shows', href: `/explore?type=tv&genre=${TV_GENRE.talk}`, items: curator.claim(talk, 'tv', { min: MIN_ROW }) },
   ];
+  // A thin row (below the minimum) is hidden rather than padded.
+  const rails = sections.filter(s => s.items.length >= MIN_ROW);
 
   return (
     <>
       <HeroCarousel slides={slides} />
       <div className="page-width catalog-content">
-        <ContinueWatching />
-        {trendingItems.length > 0 && (
-          <PosterRail title="Trending Now">
-            {trendingItems.map((m, i) => (
-              <PosterCard key={`${m.media_type}-${m.id}`} type={m.media_type as 'movie' | 'tv'} id={m.id} title={titleOf(m)} poster={m.poster_path}
-                year={yearOf(m)} rating={m.vote_average} rank={i < 10 ? i + 1 : undefined} showType inRow />
-            ))}
-          </PosterRail>
-        )}
-        {rails.map(rail => rail.items.length > 0 && (
+        {rails.map(rail => (
           <div key={rail.title} className="catalog-collection">
             <PosterRail title={rail.title} href={rail.href}>
-              {rail.items.map(m => (
-                <PosterCard key={m.id} type={rail.type} id={m.id} title={titleOf(m)} poster={m.poster_path} year={yearOf(m)} rating={m.vote_average} inRow />
+              {rail.items.map((m, i) => (
+                <PosterCard key={`${m.media_type}-${m.id}`} type={m.media_type} id={m.id} title={titleOf(m)} poster={m.poster_path} year={yearOf(m)}
+                  rating={m.vote_average} rank={rail.ranked && i < 10 ? i + 1 : undefined} showType={rail.ranked} inRow />
               ))}
             </PosterRail>
           </div>
         ))}
+        <ContinueWatching />
         <RecommendedForYou />
         {(movieGenres?.genres.length ?? 0) > 0 && (
           <section className="catalog-collection" aria-label="Browse by genre">

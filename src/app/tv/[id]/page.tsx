@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import EpisodeSelector from '@/components/EpisodeSelector';
 import ErrorState from '@/components/ErrorState';
 import TitleDetail from '@/components/TitleDetail';
-import { isValidId, list, tmdb } from '@/lib/tmdb';
+import { relatedTitles } from '@/lib/related';
+import { isValidId, tmdb } from '@/lib/tmdb';
 import type { TVShow } from '@/lib/types';
 
 type Params = { params: Promise<{ id: string }> };
@@ -18,15 +19,14 @@ export default async function TVShowDetail({ params }: Params) {
   const { id } = await params;
   if (!isValidId(id)) notFound();
 
-  const [show, similar, recommended] = await Promise.all([
+  const [show, related] = await Promise.all([
     tmdb<TVShow>(`/tv/${id}`, { append_to_response: 'external_ids,credits' }),
-    list(`/tv/${id}/similar`),
-    list(`/tv/${id}/recommendations`),
+    relatedTitles('tv', Number(id)),
   ]);
   if (!show) return <ErrorState title="This show couldn’t be loaded" retryHref={`/tv/${id}`} />;
 
   return (
-    <TitleDetail title={show} similar={similar} recommended={recommended}>
+    <TitleDetail title={show} similar={related}>
       <EpisodeSelector showId={id} showName={show.name} seasons={show.seasons ?? []} />
     </TitleDetail>
   );

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import ErrorState from '@/components/ErrorState';
 import TitleDetail from '@/components/TitleDetail';
-import { isValidId, list, tmdb } from '@/lib/tmdb';
+import { relatedTitles } from '@/lib/related';
+import { isValidId, tmdb } from '@/lib/tmdb';
 import type { Movie } from '@/lib/types';
 import { notFound } from 'next/navigation';
 
@@ -17,12 +18,11 @@ export default async function MovieDetail({ params }: Params) {
   const { id } = await params;
   if (!isValidId(id)) notFound();
 
-  const [movie, similar, recommended] = await Promise.all([
+  const [movie, related] = await Promise.all([
     tmdb<Movie>(`/movie/${id}`, { append_to_response: 'external_ids,credits' }),
-    list(`/movie/${id}/similar`),
-    list(`/movie/${id}/recommendations`),
+    relatedTitles('movie', Number(id)),
   ]);
   if (!movie) return <ErrorState title="This movie couldn’t be loaded" retryHref={`/movie/${id}`} />;
 
-  return <TitleDetail title={movie} similar={similar} recommended={recommended} />;
+  return <TitleDetail title={movie} similar={related} />;
 }

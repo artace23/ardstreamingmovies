@@ -10,7 +10,8 @@ import { detailRows } from '@/components/TitleDetail';
 import VideoPlayer from '@/components/VideoPlayer';
 import WatchPreview from '@/components/WatchPreview';
 import WatchTabs from '@/components/WatchTabs';
-import { isValidId, list, tmdb } from '@/lib/tmdb';
+import { relatedTitles } from '@/lib/related';
+import { isValidId, tmdb } from '@/lib/tmdb';
 import type { Episode, TVShow } from '@/lib/types';
 
 type Params = { params: Promise<{ tmdb_id: string; season: string; episode: string }> };
@@ -32,7 +33,7 @@ export default async function TVWatchPage({ params }: Params) {
 
   const [show, similar, episodeInfo] = await Promise.all([
     tmdb<TVShow>(`/tv/${tmdb_id}`, { append_to_response: 'credits' }),
-    list(`/tv/${tmdb_id}/recommendations`),
+    relatedTitles('tv', Number(tmdb_id)),
     tmdb<Episode>(`/tv/${tmdb_id}/season/${season}/episode/${episode}`),
   ]);
   const cast = show?.credits?.cast.slice(0, 10) ?? [];

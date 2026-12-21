@@ -7,7 +7,7 @@ import type { Genre } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Explore – ArdStreaming' };
 
-type Search = { type?: string; genre?: string; sort?: string; year?: string; page?: string };
+type Search = { type?: string; genre?: string; sort?: string; year?: string; lang?: string; page?: string };
 
 const MAX_PAGES = 20;
 
@@ -17,6 +17,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
   const genre = /^\d+$/.test(sp.genre ?? '') ? (sp.genre as string) : '';
   const sort = sp.sort && /^[a-z_]+\.(asc|desc)$/.test(sp.sort) ? sp.sort : 'popularity.desc';
   const year = /^\d{4}$/.test(sp.year ?? '') ? (sp.year as string) : '';
+  const lang = /^[a-z]{2}$/.test(sp.lang ?? '') ? (sp.lang as string) : '';
   const page = Math.min(MAX_PAGES, Math.max(1, parseInt(sp.page ?? '1', 10) || 1));
 
   const dateField = type === 'tv' ? 'first_air_date' : 'primary_release_date';
@@ -24,6 +25,9 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
     tmdb<{ genres: Genre[] }>(`/genre/${type}/list`),
     tmdb<{ results: Awaited<ReturnType<typeof list>>; total_pages: number }>(`/discover/${type}`, {
       with_genres: genre,
+      with_original_language: lang,
+      // Date sorts must not surface titles that haven't been released yet.
+      [`${dateField}.lte`]: sort.includes('release_date') || sort.includes('first_air_date') ? new Date().toISOString().slice(0, 10) : undefined,
       sort_by: sort.replace('primary_release_date', dateField),
       [type === 'tv' ? 'first_air_date_year' : 'primary_release_year']: year,
       'vote_count.gte': sort.startsWith('vote_average') ? 300 : undefined,
@@ -36,7 +40,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 40 }, (_, i) => String(thisYear - i));
 
-  const base: Record<string, string> = { type, ...(genre && { genre }), ...(sort !== 'popularity.desc' && { sort }), ...(year && { year }) };
+  const base: Record<string, string> = { type, ...(genre && { genre }), ...(sort !== 'popularity.desc' && { sort }), ...(year && { year }), ...(lang && { lang }) };
   const href = (over: Record<string, string | undefined>) => {
     const q = new URLSearchParams({ ...base });
     for (const [k, v] of Object.entries(over)) { if (v) q.set(k, v); else q.delete(k); }

@@ -84,7 +84,7 @@ export default function TitleDetail({ title, similar, recommended = [], children
         {children}
         {[
           { heading: 'Recommended for You', items: recommended },
-          { heading: movie ? 'Similar Movies' : 'Similar TV Shows', items: similar },
+          { heading: 'More Like This', items: similar },
         ].map(({ heading, items }, i, all) => {
           // Skip titles already shown in an earlier rail.
           const shown = new Set(all.slice(0, i).flatMap(rail => rail.items.map(m => m.id)));
